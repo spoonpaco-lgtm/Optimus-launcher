@@ -130,7 +130,7 @@ public class TrackerService extends Service implements LocationListener {
         CarLogger.start(this);
         BtMedia.start(this);
         PowerLog.init(this);
-        PowerLog.log("dienst gestart — " + PowerLog.clocks()
+        PowerLog.log("dienst gestart (versie " + OptimusApp.VERSION + ") — " + PowerLog.clocks()
                 + (android.os.SystemClock.elapsedRealtime() < 5L * 60L * 1000L ? "  => ECHTE OPSTART" : ""));
         android.content.IntentFilter f = new android.content.IntentFilter();
         f.addAction(Intent.ACTION_SCREEN_ON);
@@ -629,7 +629,7 @@ public class TrackerService extends Service implements LocationListener {
         String sg = sig.toString();
         boolean collapsed = store.overlayCollapsed();
         if (!sg.equals(bubbleSig)) { bubbleSig = sg; bubble.invalidate(); }
-        if (collapsed != bubbleCollapsed) {
+        if (bubbleCollapsed == null || collapsed != bubbleCollapsed) {
             bubbleCollapsed = collapsed;
             try { wm.updateViewLayout(bubble, bp); } catch (Exception ignored) { }
         }

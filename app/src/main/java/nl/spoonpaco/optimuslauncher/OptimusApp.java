@@ -13,10 +13,13 @@ import java.util.Locale;
 public class OptimusApp extends Application {
 
     public static final String CRASH_FILE = "crash.txt";
+    /** Geïnstalleerde versie (versionName), voor logs. */
+    public static String VERSION = "?";
 
     @Override
     public void onCreate() {
         super.onCreate();
+        try { VERSION = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) { }
         Clock.init(this);
         Lang.load(this);
         Remote.install(this);
@@ -24,7 +27,7 @@ public class OptimusApp extends Application {
         Thread.setDefaultUncaughtExceptionHandler((thread, ex) -> {
             try (PrintWriter pw = new PrintWriter(new FileWriter(new File(getFilesDir(), CRASH_FILE), false))) {
                 pw.println(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date(Clock.now()))
-                        + "  thread=" + thread.getName());
+                        + "  versie " + VERSION + "  thread=" + thread.getName());
                 ex.printStackTrace(pw);
             } catch (Exception ignored) {
             }
