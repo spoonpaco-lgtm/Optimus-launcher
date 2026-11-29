@@ -12,6 +12,8 @@ final class Synthwave {
     private static final Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static float phase;      // positie van het raster (0..1 per lijn)
     private static long lastT;
+    // kleurverlopen bewaren i.p.v. elk beeldje nieuw maken (twee vakken: kaart en muziekscherm)
+    private static final java.util.HashMap<String, LinearGradient[]> GRAD = new java.util.HashMap<>();
 
     /** Raster schuift mee met de echte snelheid (GPS): 50 km/h = één lijn per 0,9 s; stilstaan = stil. */
     private static float gridPhase(long t) {
@@ -29,12 +31,22 @@ final class Synthwave {
         c.clipRect(r);
         float hor = r.top + r.height() * 0.5f;
         q.setStyle(Paint.Style.FILL);
-        q.setShader(new LinearGradient(0, r.top, 0, hor, 0xFF14061E, 0xFF5A1430, Shader.TileMode.CLAMP));
+        float R = r.width() * 0.22f, cx = r.centerX();
+        String gk = r.left + "," + r.top + "," + r.width() + "," + r.height() + "," + key;
+        LinearGradient[] g = GRAD.get(gk);
+        if (g == null) {
+            if (GRAD.size() > 8) GRAD.clear();
+            g = new LinearGradient[]{
+                    new LinearGradient(0, r.top, 0, hor, 0xFF14061E, 0xFF5A1430, Shader.TileMode.CLAMP),
+                    new LinearGradient(0, hor - R, 0, hor, 0xFFFFD060, key, Shader.TileMode.CLAMP),
+                    new LinearGradient(0, hor - 6, 0, hor + 10, 0x00D23CC8, 0x88D23CC8, Shader.TileMode.MIRROR)};
+            GRAD.put(gk, g);
+        }
+        q.setShader(g[0]);
         c.drawRect(r.left, r.top, r.right, hor, q);
         q.setShader(null);
         // zon met strepen die langzaam omhoog schuiven
-        float R = r.width() * 0.22f, cx = r.centerX();
-        q.setShader(new LinearGradient(0, hor - R, 0, hor, 0xFFFFD060, key, Shader.TileMode.CLAMP));
+        q.setShader(g[1]);
         c.drawCircle(cx, hor, R, q);
         q.setShader(null);
         q.setColor(0xFF14061E);
@@ -61,7 +73,7 @@ final class Synthwave {
         }
         q.setAlpha(255);
         // gloed op de horizon
-        q.setShader(new LinearGradient(0, hor - 6, 0, hor + 10, 0x00D23CC8, 0x88D23CC8, Shader.TileMode.MIRROR));
+        q.setShader(g[2]);
         c.drawRect(r.left, hor - 6, r.right, hor + 10, q);
         q.setShader(null);
         c.restore();

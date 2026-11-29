@@ -41,6 +41,15 @@ public class TrackerService extends Service implements LocationListener {
     public static volatile long serviceStart = 0L;
 
     private long lastSatNote = 0L;
+    private int bogusInRow = 0;
+
+    /** Echte positie: berekend met minstens 3 satellieten (of geen satellietinfo om het tegendeel te bewijzen). */
+    private static boolean realFix(Location loc) {
+        int ex = loc.getExtras() != null ? loc.getExtras().getInt("satellites", -1) : -1;
+        if (ex >= 3 || satsUsed >= 3) return true;
+        if (System.currentTimeMillis() - satUpdateTime > 5000L) return ex != 0;   // geen verse satellietstatus
+        return false;
+    }
 
     private final GnssStatus.Callback gnssCb = new GnssStatus.Callback() {
         @Override public void onStarted() { PowerLog.log("GPS-motor gestart"); }
@@ -206,6 +215,14 @@ public class TrackerService extends Service implements LocationListener {
 
     @Override
     public void onLocationChanged(Location loc) {
+        // nep-positie (0 satellieten gebruikt, vaak met onzin-datum zoals 2036) niet als echte positie tellen
+        if (!realFix(loc)) {
+            bogusInRow++;
+            if (bogusInRow == 1) PowerLog.log("GPS nep-positie genegeerd (sats " + satsUsed + "/" + satsWithSignal + "/" + satsVisible
+                    + ", tijd " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date(loc.getTime())) + ")");
+            if (bogusInRow < 20) return;   // vangnet: blijft hij zo posities sturen, dan toch gebruiken
+            if (bogusInRow == 20) PowerLog.log("GPS: 20 posities zonder satellieten, toch gebruikt");
+        } else bogusInRow = 0;
         if (!fixSinceWake) {
             fixSinceWake = true;
             PowerLog.log("GPS-positie binnen, " + PowerLog.dur(android.os.SystemClock.elapsedRealtime() - wakeAt) + " na wakker worden");
@@ -228,6 +245,7 @@ public class TrackerService extends Service implements LocationListener {
     private long wakeAt = 0L;
     private boolean fixSinceWake = true;
     private long lastNoFixNote = 0L;
+    private long lastGpsRestart = 0L;
 
     private final android.content.BroadcastReceiver powerRx = new android.content.BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
@@ -464,7 +482,8 @@ public class TrackerService extends Service implements LocationListener {
                 lastNoFixNote = el;
                 PowerLog.log("nog GEEN GPS-positie, " + PowerLog.dur(el - wakeAt) + " na wakker worden (sats "
                         + satsUsed + "/" + satsWithSignal + "/" + satsVisible + ")");
-                if (el - wakeAt > 240_000L) restartGps("geen fix");
+                // opnieuw aanvragen helpt niet tegen zwak signaal; elke 6 min is genoeg
+                if (el - wakeAt > 240_000L && el - lastGpsRestart > 360_000L) { lastGpsRestart = el; restartGps("geen fix"); }
             }
             long idle = android.os.SystemClock.elapsedRealtime() - lastMoveElapsed;
             if (!store.tripEnded() && store.tripKm() >= MIN_TRIP_KM && idle >= STOP_MS) finishTrip("stilstand");

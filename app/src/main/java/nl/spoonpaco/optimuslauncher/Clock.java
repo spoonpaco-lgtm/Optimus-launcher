@@ -41,6 +41,9 @@ public final class Clock {
     /** Aanroepen met de tijd van een GPS-positie (Location.getTime()). */
     public static void fromGps(long gpsMillis) {
         if (gpsMillis < MIN_VALID || gpsMillis > MAX_VALID) return; // onzin/weekrollover negeren
+        if (TrackerService.satsUsed < 3 && System.currentTimeMillis() - TrackerService.satUpdateTime < 5000L) return; // nep-positie
+        long known = prefs != null ? prefs.getLong("lastGood", 0L) : 0L;
+        if (known > 0 && gpsMillis > known + 400L * 86_400_000L) return; // jaren vooruit (zoals 2036): onzin
         long sys = System.currentTimeMillis();
         long diff = gpsMillis - sys;
         offsetMs = Math.abs(diff) > 5000 ? diff : 0L;

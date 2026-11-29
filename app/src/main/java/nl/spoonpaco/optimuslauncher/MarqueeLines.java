@@ -55,6 +55,7 @@ final class MarqueeLines extends View {
         float W = getWidth() / u;
         long now = System.currentTimeMillis();
         boolean moving = false;
+        long wait = Long.MAX_VALUE;   // ms tot het volgende beeldje dat iets verandert
         for (int i = 0; i < n; i++) {
             if (txt[i] == null || txt[i].isEmpty()) continue;
             float avail = maxW[i] > 0 ? Math.min(maxW[i], W) : W;
@@ -68,6 +69,7 @@ final class MarqueeLines extends View {
                 float gap = 60, cycle = tw + gap;
                 float t = (now - since[i] - 2000) / 1000f * 28f;
                 if (t >= cycle) { since[i] = now; t = -1; }
+                wait = Math.min(wait, t < 0 ? Math.max(50L, since[i] + 2000L - now) : 50L);   // stilstaan: niet tekenen
                 float off = Math.max(0, t);
                 pt.uiText(c, txt[i], -off, base[i], size[i], col[i], Paint.Align.LEFT);
                 pt.uiText(c, txt[i], -off + cycle, base[i], size[i], col[i], Paint.Align.LEFT);
@@ -81,6 +83,6 @@ final class MarqueeLines extends View {
             for (float y = 3; y < hh - 2; y += 3) c.drawRect(0, y, W, y + 1, sp);
         }
         c.restore();
-        if (moving) postInvalidateDelayed(50);
+        if (moving) postInvalidateDelayed(wait);
     }
 }

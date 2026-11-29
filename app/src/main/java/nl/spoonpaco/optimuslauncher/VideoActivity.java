@@ -41,6 +41,7 @@ public class VideoActivity extends Activity {
     private Panel panel;
     private TextureView tex;
     private SubView subView;
+    private String subKey = null;
     private Subtitles subs;
     private long subOffset;   // ms; positief = ondertitels later
     private MediaPlayer mp;
@@ -216,7 +217,11 @@ public class VideoActivity extends Activity {
             float sc = panel.getWidth() / 1240f;
             float top = blocked ? panel.video.top : panel.video.bottom;
             panel.invalidate(Math.round(panel.video.left * sc) - 2, Math.round(top * sc) - 2, panel.getWidth(), panel.getHeight());
-            if (subs != null) subView.invalidate();
+            if (subs != null) {   // alleen tekenen als de ondertitel wisselt
+                String st = blocked || !prepared ? "" : subs.at(pos() - subOffset);
+                String k = full + "|" + (st == null ? "" : st);
+                if (!k.equals(subKey)) { subKey = k; subView.invalidate(); }
+            }
             h.postDelayed(this, 250);
         }
     };
