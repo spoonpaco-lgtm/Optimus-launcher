@@ -43,7 +43,11 @@ public final class Clock {
         if (gpsMillis < MIN_VALID || gpsMillis > MAX_VALID) return; // onzin/weekrollover negeren
         if (TrackerService.satsUsed < 3 && System.currentTimeMillis() - TrackerService.satUpdateTime < 5000L) return; // nep-positie
         long known = prefs != null ? prefs.getLong("lastGood", 0L) : 0L;
-        if (known > 0 && gpsMillis > known + 400L * 86_400_000L) return; // jaren vooruit (zoals 2036): onzin
+        // sprong t.o.v. de laatst bekende goede tijd alleen geloven met een echte fix (4+ satellieten),
+        // anders blijft een eenmaal opgeslagen onzintijd voor altijd hangen
+        boolean solid = TrackerService.satsUsed >= 4 && System.currentTimeMillis() - TrackerService.satUpdateTime < 5000L;
+        if (known > 0 && !solid && gpsMillis > known + 400L * 86_400_000L) return; // jaren vooruit (zoals 2036)
+        if (known > 0 && !solid && gpsMillis < known - 3_600_000L) return;            // terug in de tijd (zoals 24-03 na 29-11)
         long sys = System.currentTimeMillis();
         long diff = gpsMillis - sys;
         offsetMs = Math.abs(diff) > 5000 ? diff : 0L;

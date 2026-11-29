@@ -45,10 +45,27 @@ public class TrackerService extends Service implements LocationListener {
 
     /** Echte positie: berekend met minstens 3 satellieten (of geen satellietinfo om het tegendeel te bewijzen). */
     private static boolean realFix(Location loc) {
+        // oude positie van vóór de slaap die opnieuw wordt afgeleverd: te oud
+        if (fixAgeS(loc) > 10) return false;
         int ex = loc.getExtras() != null ? loc.getExtras().getInt("satellites", -1) : -1;
         if (ex >= 3 || satsUsed >= 3) return true;
-        if (System.currentTimeMillis() - satUpdateTime > 5000L) return ex != 0;   // geen verse satellietstatus
+        // geen verse satellietstatus (bv. net wakker): alleen als de positie zelf zegt dat er satellieten gebruikt zijn
+        if (System.currentTimeMillis() - satUpdateTime > 5000L) return ex >= 3;
         return false;
+    }
+
+    /** Leeftijd van de positie in s (volgens de eigen tablettijd sinds opstart, niet de klok). */
+    private static long fixAgeS(Location loc) {
+        long n = loc.getElapsedRealtimeNanos();
+        if (n <= 0) return 0;
+        return (android.os.SystemClock.elapsedRealtimeNanos() - n) / 1_000_000_000L;
+    }
+
+    private static String fixInfo(Location loc) {
+        int ex = loc.getExtras() != null ? loc.getExtras().getInt("satellites", -1) : -1;
+        return "sats " + satsUsed + "/" + satsWithSignal + "/" + satsVisible + ", in positie " + ex
+                + ", " + fixAgeS(loc) + " s oud, nauwk " + Math.round(loc.getAccuracy()) + " m, tijd "
+                + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date(loc.getTime()));
     }
 
     private final GnssStatus.Callback gnssCb = new GnssStatus.Callback() {
@@ -218,14 +235,13 @@ public class TrackerService extends Service implements LocationListener {
         // nep-positie (0 satellieten gebruikt, vaak met onzin-datum zoals 2036) niet als echte positie tellen
         if (!realFix(loc)) {
             bogusInRow++;
-            if (bogusInRow == 1) PowerLog.log("GPS nep-positie genegeerd (sats " + satsUsed + "/" + satsWithSignal + "/" + satsVisible
-                    + ", tijd " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date(loc.getTime())) + ")");
+            if (bogusInRow == 1) PowerLog.log("GPS nep-positie genegeerd (" + fixInfo(loc) + ")");
             if (bogusInRow < 20) return;   // vangnet: blijft hij zo posities sturen, dan toch gebruiken
             if (bogusInRow == 20) PowerLog.log("GPS: 20 posities zonder satellieten, toch gebruikt");
         } else bogusInRow = 0;
         if (!fixSinceWake) {
             fixSinceWake = true;
-            PowerLog.log("GPS-positie binnen, " + PowerLog.dur(android.os.SystemClock.elapsedRealtime() - wakeAt) + " na wakker worden");
+            PowerLog.log("GPS-positie binnen, " + PowerLog.dur(android.os.SystemClock.elapsedRealtime() - wakeAt) + " na wakker worden (" + fixInfo(loc) + ")");
         }
         Clock.fromGps(loc.getTime());
         handleLocation(loc);
