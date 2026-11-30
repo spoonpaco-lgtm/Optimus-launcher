@@ -20,7 +20,8 @@ import java.util.Locale;
  *  1. logs (autolog van vandaag/gisteren, power.txt, rit) naar de stick kopiëren
  *     -> map Android/data/nl.spoonpaco.optimuslauncher/files/OptimusLog-JJJJMMDD-UUMM op de stick
  *     (Android laat apps alleen in die map op een stick schrijven)
- *  2. staat er optimus-launcher-X.Y.Z.apk in de hoofdmap en is die nieuwer -> installeren aanbieden
+ *  2. staat er optimus-launcher-X.Y.Z.apk in de hoofdmap of in OptimusUpdate/, van deze app, met dezelfde
+ *     handtekening en nieuwer -> installeren aanbieden (ook bij contact aan, want de stick zit er vast in)
  */
 final class UsbStick {
 
@@ -97,23 +98,70 @@ final class UsbStick {
         PowerLog.log("USB-stick: oude logmappen opgeruimd (" + (ds.length - keep) + ")");
     }
 
+    private static volatile boolean updateBusy = false;
+
+    /** Contact aan / dienst gestart: de stick zit er vast in, dus niet alleen op "aangekoppeld" wachten. */
+    static void checkUpdateAnyStick(Context c) {
+        for (File f : c.getExternalFilesDirs(null)) {
+            if (f == null) continue;
+            String p = f.getAbsolutePath();
+            int i = p.indexOf("/Android/data/");
+            if (i <= 0 || p.startsWith("/storage/emulated")) continue;
+            final String mount = p.substring(0, i);
+            new Thread(() -> offerUpdate(c, mount), "usb-update").start();
+            return;
+        }
+    }
+
+    /**
+     * Update op de stick zoeken (hoofdmap of map OptimusUpdate) en installatie aanbieden (één tik).
+     * Alleen een APK van deze app, met dezelfde handtekening, en een hogere versie.
+     * Nooit tijdens het rijden: dan wachten tot de auto stilstaat.
+     */
     private static void offerUpdate(Context c, String mount) {
+        if (updateBusy) return;
+        updateBusy = true;
         try {
-            File[] files = new File(mount).listFiles();
-            if (files == null) return;
-            File best = null;
-            String bestVer = version(c);
-            for (File f : files) {
-                String nm = f.getName();
-                if (nm.startsWith("optimus-launcher") && nm.endsWith(".apk")) {
-                    String v = nm.replace("optimus-launcher-", "").replace(".apk", "");
-                    if (Updater.isNewer(v, bestVer)) { best = f; bestVer = v; }
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            android.content.pm.PackageInfo me = pm.getPackageInfo(c.getPackageName(), android.content.pm.PackageManager.GET_SIGNATURES);
+            File best = null; android.content.pm.PackageInfo bestInfo = null;
+            for (File dir : new File[]{new File(mount), new File(mount, "OptimusUpdate")}) {
+                File[] files = dir.listFiles();
+                if (files == null) continue;
+                for (File f : files) {
+                    String nm = f.getName().toLowerCase(Locale.US);
+                    if (!nm.startsWith("optimus-launcher") || !nm.endsWith(".apk")) continue;
+                    android.content.pm.PackageInfo pi = pm.getPackageArchiveInfo(f.getAbsolutePath(), android.content.pm.PackageManager.GET_SIGNATURES);
+                    if (pi == null) { PowerLog.log("USB-update: " + f.getName() + " is geen geldige APK"); continue; }
+                    if (!c.getPackageName().equals(pi.packageName)) { PowerLog.log("USB-update: " + f.getName() + " is een andere app, genegeerd"); continue; }
+                    if (!java.util.Arrays.equals(pi.signatures, me.signatures)) { PowerLog.log("USB-update: " + f.getName() + " heeft een vreemde handtekening, genegeerd"); continue; }
+                    if (pi.versionCode <= me.versionCode) continue;   // zelfde of ouder: stil negeren
+                    if (bestInfo == null || pi.versionCode > bestInfo.versionCode) { best = f; bestInfo = pi; }
                 }
             }
             if (best == null) return;
+            String v = bestInfo.versionName;
+            // niet blijven zeuren: dezelfde versie hooguit om de 6 uur opnieuw aanbieden
+            android.content.SharedPreferences sp = c.getSharedPreferences("power", Context.MODE_PRIVATE);
+            long now = System.currentTimeMillis();
+            if (bestInfo.versionCode == sp.getInt("usbUpdOfferCode", 0) && Math.abs(now - sp.getLong("usbUpdOfferAt", 0)) < 6 * 3_600_000L) return;
+            PowerLog.log("USB-update: versie " + v + " gevonden (nu " + me.versionName + ")");
+            // rijden? wachten tot stilstand (max 2 uur)
+            long until = android.os.SystemClock.elapsedRealtime() + 2 * 3_600_000L;
+            boolean said = false;
+            while (TrackerService.speedKmh > 5f && android.os.SystemClock.elapsedRealtime() < until) {
+                if (!said) { PowerLog.log("USB-update: wacht tot de auto stilstaat"); said = true; }
+                try { Thread.sleep(15_000L); } catch (InterruptedException e) { return; }
+            }
+            if (TrackerService.speedKmh > 5f) return;
+            if (!pm.canRequestPackageInstalls()) {
+                PowerLog.log("USB-update: installeren van apps staat uit voor Optimus Launcher");
+                toast(c, "Update " + v + " op USB-stick: zet 'installeren toestaan' aan voor Optimus Launcher");
+                return;
+            }
             copy(best, new File(c.getFilesDir(), ApkProvider.FILE_NAME));
-            PowerLog.log("USB-stick: update " + bestVer + " gevonden");
-            final String v = bestVer;
+            sp.edit().putInt("usbUpdOfferCode", bestInfo.versionCode).putLong("usbUpdOfferAt", now).apply();
+            PowerLog.log("USB-update: installatie " + v + " aangeboden");
             new Handler(Looper.getMainLooper()).post(() -> {
                 Toast.makeText(c, "Update " + v + " van USB-stick", Toast.LENGTH_LONG).show();
                 try { Updater.installFromContext(c); } catch (Exception e) {
@@ -121,7 +169,9 @@ final class UsbStick {
                 }
             });
         } catch (Exception e) {
-            PowerLog.log("USB-stick: update zoeken mislukt: " + e.getMessage());
+            PowerLog.log("USB-update: zoeken mislukt: " + e.getMessage());
+        } finally {
+            updateBusy = false;
         }
     }
 

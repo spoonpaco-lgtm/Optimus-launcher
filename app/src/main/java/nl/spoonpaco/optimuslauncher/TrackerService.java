@@ -169,6 +169,7 @@ public class TrackerService extends Service implements LocationListener {
         lastUpDelta = android.os.SystemClock.elapsedRealtime() - android.os.SystemClock.uptimeMillis();
         lastWakeElapsed = android.os.SystemClock.elapsedRealtime();
         detectWakeAfterKill();
+        UsbStick.checkUpdateAnyStick(this);
         CarSignals.listener = (name, v) -> ui.post(() -> onCarSignal(name, v));
         android.content.IntentFilter uf = new android.content.IntentFilter();
         uf.addAction(Intent.ACTION_MEDIA_MOUNTED);
@@ -400,6 +401,7 @@ public class TrackerService extends Service implements LocationListener {
         // Contact aan na minstens 1 min uit -> opstartfilmpje (tablet slaapt niet altijd echt, dus niet alleen op scherm/slaap vertrouwen)
         if (name.equals("contact") && v == 0) store.flush();   // ritwaarden meteen opslaan: FlyAudio schiet de app soms af
         if (name.equals("contact") && (v == 0 || v == 1)) MusicPlayer.get(this).onContact(v == 1);
+        if (name.equals("contact") && v == 1) UsbStick.checkUpdateAnyStick(this);
         if (name.equals("contact")) {
             long now = android.os.SystemClock.elapsedRealtime();
             long offAt = powerPrefs().getLong("contactOffEl", 0);
