@@ -33,3 +33,6 @@ Daarna één keer op HOME drukken en Optimus Launcher als standaard kiezen.
 - minSdk 27 (Android 8.1), targetSdk 34
 - Android Gradle Plugin 8.5.2, Gradle 8.7, JDK 17
 - Puur Android-framework (Java), geen externe dependencies
+
+## Features
+Zie [FEATURES.md](FEATURES.md) voor wat er is, wat nog op de lijst staat en wat geschrapt is.
