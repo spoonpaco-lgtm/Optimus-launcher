@@ -22,6 +22,7 @@ public class CockpitView extends View {
         void onSpeedTap();
         void onClockLongPress();
         void onTankTap();
+        default void onTripTap() { }
         default void onMusicTap() { }
         /** 0 = vorige, 1 = speel/pauze, 2 = volgende */
         default void onMusicKey(int k) { }
@@ -1056,6 +1057,7 @@ public class CockpitView extends View {
                 if (rBand.contains(x, y)) listener.onMusicTap();
                 else if (rTank.contains(x, y)) listener.onTankTap();
                 else if (rSpeed.contains(x, y)) listener.onSpeedTap();
+                else if (pan2.contains(x, y)) listener.onTripTap();
                 performClick();
                 return true;
             case MotionEvent.ACTION_CANCEL:

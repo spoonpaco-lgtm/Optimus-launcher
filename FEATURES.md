@@ -4,7 +4,7 @@ Eén plek met wat er **is**, wat **nog op de lijst** staat en wat **geschrapt** 
 Bijwerken bij elke release die iets toevoegt, wijzigt of laat vallen.
 
 Apparaat: Optimus Black (FlyAudio-ROM, RK3326, Android 8.1, 1280x720), Toyota RAV4 2003.
-Laatste versie bij het bijwerken van deze lijst: **0.0.88**.
+Laatste versie bij het bijwerken van deze lijst: **0.0.89**.
 
 ---
 
@@ -34,6 +34,7 @@ Laatste versie bij het bijwerken van deze lijst: **0.0.88**.
 - Rit sluit af bij contact uit / lange stilstand; ritsamenvatting (venster + melding)
 - Rittenlog + routes (`TripLog`, `TripLogActivity`), top 5 zuinigst / langst
 - Gecombineerde rijstijlscore + highscores
+- Tik op het vak DEZE RIT: samenvatting van de lopende rit (of de vorige rit als er niets loopt); tik op de kaart = opslaan als werkrit (of ongedaan maken)
 - Werkritten (RIT-knop): aparte registratie "spoonpaco-ritten" met begin/eind, afstand en coördinaten; knop gaat na elke rit vanzelf uit
 - Vaste locaties opslaan met één druk ("+ HIER OPSLAAN")
 - Zakelijke km + aftrek per km

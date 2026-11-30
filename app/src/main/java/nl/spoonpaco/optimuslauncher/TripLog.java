@@ -69,7 +69,7 @@ public final class TripLog {
         SharedPreferences s = sp(c);
         long id = s.getLong("id", 0);
         if (id == 0) return;
-        s.edit().putLong("id", 0).apply();
+        s.edit().putLong("id", 0).putLong("lastId", id).apply();
         double eLat, eLon;
         if (last != null) { eLat = last.getLatitude(); eLon = last.getLongitude(); }
         else { eLat = Double.parseDouble(s.getString("lLat", "0")); eLon = Double.parseDouble(s.getString("lLon", "0")); }
@@ -120,6 +120,14 @@ public final class TripLog {
     }
 
     public static boolean active(Context c) { return sp(c).getLong("id", 0) != 0; }
+    /** Lopende rit (id) of 0. */
+    public static long currentId(Context c) { return sp(c).getLong("id", 0); }
+    /** Laatst afgesloten rit (id) of 0. */
+    public static long lastId(Context c) {
+        long id = sp(c).getLong("lastId", 0);
+        if (id == 0) { List<Trip> a = all(c); if (!a.isEmpty()) id = a.get(0).id; }
+        return id;
+    }
 
     private static synchronized void append(File f, String s) {
         try (FileWriter w = new FileWriter(f, true)) { w.write(s); } catch (Exception ignored) { }

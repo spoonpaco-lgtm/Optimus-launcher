@@ -96,6 +96,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onClockLongPress() { startActivity(new Intent(MainActivity.this, DebugActivity.class)); }
             @Override public void onTankTap() { showFuelDialog(); }
+            @Override public void onTripTap() { showTripCard(); }
         };
 
         // AA-knop: normaal Android Auto; verbindt AA niet binnen 30 s, dan wordt hij "Offline navigeren"
@@ -559,6 +560,54 @@ public class MainActivity extends Activity {
                 .setOnCancelListener(d -> store.clearSummary())
                 .create();
         card.setOnClickListener(v -> { store.clearSummary(); summaryDialog.dismiss(); });
+        summaryDialog.show();
+        Immersive.apply(summaryDialog.getWindow());
+        if (summaryDialog.getWindow() != null) {
+            summaryDialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        }
+    }
+
+    /** Tik op het vak DEZE RIT: samenvatting tonen; tik op de kaart = werkrit aan/uit. */
+    private void showTripCard() {
+        if (summaryDialog != null && summaryDialog.isShowing()) return;
+        final boolean running = TripLog.active(this);
+        final long id = running ? TripLog.currentId(this) : TripLog.lastId(this);
+        RetroCard card = new RetroCard(this, theme);
+        card.setSizeDp(460, 440);
+        final boolean work;
+        if (running) {
+            work = WorkLog.flag(this);
+            card.title = Lang.t("DEZE RIT", "THIS TRIP");
+            card.rows = store.liveRows();
+            card.hint = work ? Lang.t("WERKRIT AAN · TIK = UIT", "WORK TRIP ON · TAP = OFF")
+                             : Lang.t("TIK = OPSLAAN ALS WERKRIT", "TAP = SAVE AS WORK TRIP");
+        } else if (id != 0) {
+            work = WorkLog.isWork(this, id);
+            card.title = Lang.t("VORIGE RIT", "LAST TRIP");
+            card.rows = store.summaryRows();
+            card.hint = work ? Lang.t("IS WERKRIT · TIK = ONGEDAAN", "WORK TRIP · TAP = UNDO")
+                             : Lang.t("TIK = OPSLAAN ALS WERKRIT", "TAP = SAVE AS WORK TRIP");
+        } else {
+            toast(Lang.t("Nog geen rit", "No trip yet"));
+            return;
+        }
+        if (work) card.hintCol = CockpitView.WA;
+        summaryDialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar)
+                .setView(card).create();
+        summaryDialog.setCanceledOnTouchOutside(true);   // naast de kaart tikken = sluiten
+        card.setOnClickListener(v -> {
+            summaryDialog.dismiss();
+            if (running) {
+                WorkLog.setFlag(this, !work);
+                CarLogger.note("werkrit " + (!work ? "aan" : "uit") + " via ritvak");
+                toast(!work ? Lang.t("Werkrit: deze rit wordt opgeslagen voor spoonpaco", "Work trip: this trip will be saved")
+                            : Lang.t("Werkrit uit", "Work trip off"));
+            } else {
+                WorkLog.setWork(this, id, !work);
+                CarLogger.note("vorige rit " + (!work ? "als werkrit opgeslagen" : "geen werkrit meer") + " via ritvak");
+                toast(!work ? Lang.t("Opgeslagen als werkrit", "Saved as work trip") : Lang.t("Werkrit ongedaan gemaakt", "Work trip undone"));
+            }
+        });
         summaryDialog.show();
         Immersive.apply(summaryDialog.getWindow());
         if (summaryDialog.getWindow() != null) {

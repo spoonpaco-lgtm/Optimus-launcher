@@ -286,6 +286,23 @@ public class Store {
                 {"SCORE", summaryScore() >= 0 ? String.valueOf(summaryScore()) : "--"}};
     }
 
+    /** Regels voor de lopende rit (zelfde opmaak als de samenvatting). */
+    public String[][] liveRows() {
+        java.util.Locale us = java.util.Locale.US;
+        float km = tripKm(), l = tripLiters(), c = tripCost();
+        int min = Math.round(tripMovingH() * 60f);
+        int sc = tripScore();
+        return new String[][]{
+                {Lang.t("AFSTAND KM", "DISTANCE KM"), String.format(us, "%.1f", km)},
+                {Lang.t("RIJTIJD", "DRIVE TIME"), String.format(us, "%d:%02d", min / 60, min % 60)},
+                {Lang.t("GEM KM/U", "AVG KM/H"), String.format(us, "%.0f", tripAvgKmh())},
+                {Lang.t("MAX KM/U", "MAX KM/H"), String.format(us, "%.0f", tripMaxKmh())},
+                {Lang.t("LITER", "LITRES"), String.format(us, "%.2f", l)},
+                {"KM/L", l > 0.01f ? String.format(us, "%.1f", km / l) : "--"},
+                {"EURO", c >= 0 ? String.format(us, "%.2f", c) : "--"},
+                {"SCORE", sc >= 0 ? String.valueOf(sc) : "--"}};
+    }
+
     public String summaryShort() {
         java.util.Locale nl = new java.util.Locale("nl");
         float c = p.getFloat("sumCost", -1f);
